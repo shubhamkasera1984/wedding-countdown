@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countdown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* Settings come from the link: ?date=2027-06-12&time=16:00&tz=+05:30&color=f1ebe0&font=Cormorant+Garamond */
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .wrap { display: flex; align-items: flex-start; justify-content: center; gap: 2.2vw; width: 100%; padding: 0 2vw; box-sizing: border-box; }
+  .unit { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .num { font-variant-numeric: lining-nums tabular-nums; font-weight: 500; line-height: 1; font-size: min(15vw, 22vh); letter-spacing: .02em; }
+  .lbl { margin-top: .6em; font-size: min(3.4vw, 5.2vh); letter-spacing: .28em; text-transform: uppercase; font-weight: 600; padding-left: .28em; }
+  .sep { font-size: min(15vw, 22vh); line-height: 1; font-weight: 500; opacity: .85; }
+</style>
+</head>
+<body>
+<div class="wrap" id="w" aria-live="off">
+  <div class="unit"><div class="num" id="d">00</div><div class="lbl">Days</div></div><div class="sep">:</div>
+  <div class="unit"><div class="num" id="h">00</div><div class="lbl">Hours</div></div><div class="sep">:</div>
+  <div class="unit"><div class="num" id="m">00</div><div class="lbl">Minutes</div></div><div class="sep">:</div>
+  <div class="unit"><div class="num" id="s">00</div><div class="lbl">Seconds</div></div>
+</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var color = '#' + (q.get('color') || 'f1ebe0').replace('#', '');
+  var font = (q.get('font') || 'Cormorant Garamond').replace(/\+/g, ' ');
+  document.body.style.color = color;
+  document.body.style.fontFamily = "'" + font + "', 'Cormorant Garamond', Georgia, serif";
+
+  // Target moment: date (YYYY-MM-DD), time (HH:MM, default 00:00), tz (+05:30 style; default = viewer's own time zone)
+  var date = q.get('date') || '2027-01-01';
+  var time = q.get('time') || '00:00';
+  var tz = (q.get('tz') || '').replace(' ', '+');
+
+  // Offset (ms) of a named time zone at a given instant
+  function zoneOffset(ts, zone) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+      .formatToParts(new Date(ts)).forEach(function (x) { p[x.type] = +x.value; });
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ts / 1000) * 1000;
+  }
+
+  var target;
+  if (/^[A-Za-z_]+\/[A-Za-z_\/+-]+$/.test(tz)) {
+    // Place name such as America/New_York or Asia/Kolkata (handles daylight saving)
+    try {
+      var d = date.split('-'), t = time.split(':');
+      var guess = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +(t[1] || 0), 0);
+      target = guess - zoneOffset(guess, tz);
+      target = guess - zoneOffset(target, tz);
+    } catch (e) { target = NaN; }
+  } else {
+    // Offset such as +05:30, or nothing (viewer's own time zone)
+    if (/^[+-]\d{2}:?\d{2}$/.test(tz)) { if (tz.indexOf(':') < 0) tz = tz.slice(0, 3) + ':' + tz.slice(3); } else { tz = ''; }
+    target = new Date(date + 'T' + time + ':00' + tz).getTime();
+  }
+  if (isNaN(target)) target = new Date('2027-01-01T00:00:00').getTime();
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function tick() {
+    var left = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    var days = Math.floor(left / 86400);
+    document.getElementById('d').textContent = days < 100 ? pad(days) : days;
+    document.getElementById('h').textContent = pad(Math.floor(left % 86400 / 3600));
+    document.getElementById('m').textContent = pad(Math.floor(left % 3600 / 60));
+    document.getElementById('s').textContent = pad(left % 60);
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
